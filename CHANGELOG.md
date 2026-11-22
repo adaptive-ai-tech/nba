@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+- The bar shows only live fourth-quarter games with under 5:00 left and a score gap under 20 points. Everything else stays off the bar, including Q4 at 5:00, other quarters, overtime, breaks, finals, and blowouts of 20 or more.
+- Hovering the bar (including the idle 🏀 icon) lists every game with its score, status and top scorer stats (points, rebounds, assists) when the box score is available. Clicking the bar opens the full list of matches.
+- When a game first becomes clutch, a desktop notification appears: title like `LAL 101-99 BOS · Q4 3:12`, body `Final hours for this match.` One alert per game, remembered across restarts. Set `"notify": false` in `~/.config/nba-scores/config.json` to disable it.
+- Clicking the notification opens that game full screen in a Brave app window on nba.com, using the live player URL (`/game/<away>-vs-<home>-<gameId>?watchLive=true`). Live video requires a signed-in NBA League Pass account in the browser; without one you get the game page or a sign-in/paywall, not a replay or highlights.
+
 ## 1.2.2
 - Bar shows compact scores only (`ORL 98-91 NYK Q4`): no game clock, tip-off times or dates. Finals show `F`.
 - Full clock, status and IST start times moved to the tooltip; dropdown unchanged.
