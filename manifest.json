@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "io.github.adaptive-ai-tech.nba",
   "name": "NBA Scores",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "author": "Adaptive AI Technologies",
   "license": "MIT",
-  "description": "Live NBA scores in the Omarchy bar. The bar shows only close Q4 games (under 5:00 left, score gap under 20). Hover for all games and stats; click for the full list. A clutch pop-up opens the nba.com live stream (League Pass sign-in required).",
+  "description": "Live NBA scores in the Omarchy bar. The bar shows only close Q4 games (under 5:00 left, score gap under 20). Hover for all games and stats; click a game to open it full screen on the nba.com live page (League Pass sign-in required for video).",
   "kinds": [
     "bar-widget"
   ],

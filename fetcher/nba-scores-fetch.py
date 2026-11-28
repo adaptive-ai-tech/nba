@@ -145,67 +145,24 @@ def save_clutch_seen(seen):
     write(CLUTCH_SEEN, seen)
 
 def open_live(url):
-    """Open the game full screen in the NBA web app (Brave --app), aiming at the live stream."""
+    """Open the game full screen on the live/game page. Prefers the plugin's open-game.sh."""
     if not url.startswith("https://www.nba.com/"):
         return
-    script = r'''
-set +e
-url="$1"
-before="[]"
-if command -v hyprctl >/dev/null 2>&1; then
-  before=$(hyprctl clients -j 2>/dev/null || echo '[]')
-fi
-if command -v omarchy-launch-webapp >/dev/null 2>&1; then
-  omarchy-launch-webapp "$url" --start-fullscreen &
-elif [ -x /opt/brave-bin/brave ]; then
-  /opt/brave-bin/brave --app="$url" --start-fullscreen >/dev/null 2>&1 &
-elif command -v brave-browser >/dev/null 2>&1; then
-  brave-browser --app="$url" --start-fullscreen >/dev/null 2>&1 &
-else
-  xdg-open "$url" >/dev/null 2>&1 &
-fi
-if ! command -v hyprctl >/dev/null 2>&1; then
-  exit 0
-fi
-for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
-  sleep 0.25
-  python3 - "$before" <<'PY' && exit 0
-import json, sys, subprocess
-try:
-    before = json.loads(sys.argv[1] or "[]")
-except Exception:
-    before = []
-old = {c.get("address") for c in before if isinstance(c, dict)}
-try:
-    clients = json.loads(subprocess.check_output(["hyprctl", "clients", "-j"], text=True))
-except Exception:
-    sys.exit(1)
-cands = []
-for c in clients:
-    if c.get("address") in old:
-        continue
-    blob = " ".join(str(c.get(k) or "") for k in ("title", "class", "initialClass", "initialTitle")).lower()
-    if "nba.com" in blob or "nba" in blob or "brave" in blob or "chromium" in blob:
-        cands.append(c)
-if not cands:
-    sys.exit(1)
-cands.sort(key=lambda c: (0 if "nba" in (str(c.get("title") or "") + str(c.get("initialTitle") or "")).lower() else 1))
-c = cands[0]
-fs = c.get("fullscreen")
-if fs in (True, 1, 2, "1", "2"):
-    sys.exit(0)
-addr = c.get("address")
-if not addr:
-    sys.exit(1)
-subprocess.run(["hyprctl", "dispatch", "focuswindow", f"address:{addr}"], check=False)
-subprocess.run(["hyprctl", "dispatch", "fullscreen", "1"], check=False)
-sys.exit(0)
-PY
-done
-'''
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.join(here, "open-game.sh"),
+        os.path.join(here, os.pardir, "open-game.sh"),
+        os.path.expanduser("~/.local/share/nba-scores/open-game.sh"),
+        os.path.expanduser("~/.config/omarchy/plugins/io.github.adaptive-ai-tech.nba/open-game.sh"),
+    ]
+    script = next((os.path.realpath(p) for p in candidates if os.path.isfile(p)), None)
     try:
-        subprocess.Popen(["bash", "-c", script, "nba-open-live", url], env=_clean_env(), start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if script:
+            subprocess.Popen(["bash", script, url], env=_clean_env(), start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            subprocess.Popen(["xdg-open", url], env=_clean_env(), start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception as e:
         log(f"open-live-error {type(e).__name__}: {str(e)[:200]}")
 
@@ -299,7 +256,7 @@ def main():
                        "away": a["teamTricode"], "home": h["teamTricode"],
                        "awayScore": a["score"], "homeScore": h["score"],
                        "start": (t.strftime("%H:%M ") + tz(t)) if t else "",
-                       "url": f"https://www.nba.com/game/{gid}", "leaders": box.get(gid),
+                       "url": live_watch_url({"away": a["teamTricode"], "home": h["teamTricode"], "gameId": gid}), "leaders": box.get(gid),
                        "finalAt": finals.get(gid)}
                 games.append(rec)
                 if c["notify"] and fav & {a["teamTricode"], h["teamTricode"]}:

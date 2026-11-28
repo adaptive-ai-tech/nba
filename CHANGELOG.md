@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1
+- Clicking a game in the dropdown opens its live/gamecast page (`/game/<away>-vs-<home>-<gameId>?watchLive=true`) in a Brave app window and fullscreens it on Hyprland. If the compositor cannot fullscreen the window, the same live page is still left open so the player can be made full screen with one click. Live video still needs a signed-in NBA League Pass account.
+
 ## 1.3.0
 - The bar shows only live fourth-quarter games with under 5:00 left and a score gap under 20 points. Everything else stays off the bar, including Q4 at 5:00, other quarters, overtime, breaks, finals, and blowouts of 20 or more.
 - Hovering the bar (including the idle 🏀 icon) lists every game with its score, status and top scorer stats (points, rebounds, assists) when the box score is available. Clicking the bar opens the full list of matches.

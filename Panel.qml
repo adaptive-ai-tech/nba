@@ -33,7 +33,21 @@ Panel {
       "nba-scores", String(event), String(detail || "")])
   }
 
-  // One click on a score opens that game's live page in its own app window.
+  // Open a match on its live/game page, then fullscreen the window (Hyprland).
+  // If fullscreen cannot be applied, the same page is still opened so the
+  // player can be made full screen with one click.
+  function gameOpenScript() {
+    var p = Qt.resolvedUrl("open-game.sh").toString()
+    if (p.indexOf("file://") === 0) p = decodeURIComponent(p.slice(7))
+    return p
+  }
+  function openGame(g) {
+    var url = Model.gameWatchUrl(g)
+    if (!/^https:\/\/www\.nba\.com\//.test(url)) return
+    Quickshell.execDetached(["bash", root.gameOpenScript(), url])
+    root.close()
+  }
+  // Donate / UPI links only — games go through openGame().
   function openUrl(url, appWindow) {
     if (!/^(https|upi):\/\//.test(url)) return
     if (appWindow)
@@ -112,7 +126,7 @@ Panel {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: { root.logUsage("open-game", gameItem.modelData.gameId); root.openUrl(gameItem.modelData.url, true) }
+                onClicked: { root.logUsage("open-game", gameItem.modelData.gameId); root.openGame(gameItem.modelData) }
               }
               Row {
                 id: row

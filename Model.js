@@ -80,3 +80,13 @@ function leaderText(g) {
   function f(arr) { return (arr || []).map(function (p) { return p.name + " " + p.pts + "p " + p.reb + "r " + p.ast + "a" }).join(" · ") }
   return g.away + ": " + f(g.leaders.awayTeam) + "\n" + g.home + ": " + f(g.leaders.homeTeam)
 }
+
+// Live/gamecast page for a match. watchLive=true opens the live player when the
+// game is in progress (NBA League Pass sign-in required for video).
+function gameWatchUrl(g) {
+  if (!g) return ""
+  if (!g.gameId) return g.url || ""
+  var away = String(g.away || "away").toLowerCase()
+  var home = String(g.home || "home").toLowerCase()
+  return "https://www.nba.com/game/" + away + "-vs-" + home + "-" + g.gameId + "?watchLive=true"
+}
