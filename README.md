@@ -26,7 +26,7 @@ Requires `python3`, `systemd --user`, and Brave (`/opt/brave-bin/brave` or Omarc
 - **Hover the widget (including the icon):** lists every game today with score, status and key stats (top scorer points/rebounds/assists per side, when available).
 - **Click the widget (including the icon):** a dropdown under the bar lists today's full match list with score, clock/status and start time.
 - **Click a game in the dropdown:** opens that game full screen on its live/gamecast page, `https://www.nba.com/game/<away>-vs-<home>-<gameId>?watchLive=true`. If the window cannot be made full screen automatically, the same page is still opened so one click in the player (or Super+F) will do it.
-- **Clutch pop-up:** the first time a game qualifies for the bar, a desktop notification appears with the score and clock, and the body `Final hours for this match.` One pop-up per game (remembered so a restart does not alert again).
+- **Last-five-minutes pop-up:** the first time a game is in the last five minutes (Q4 or overtime, 5:00 or less left, any score gap) a plain desktop notification appears: title `Last five minutes of this match`, body like `LAL 101 – BOS 99 · Q4 3:12`. One pop-up per game (remembered so a restart does not alert again). This is separate from the bar, which still only shows close Q4 games.
 - **Click the pop-up:** opens that game full screen in a Brave app window, aiming at the live stream:
   `https://www.nba.com/game/<away>-vs-<home>-<gameId>?watchLive=true`.
   Live video needs a signed-in NBA League Pass account in the browser. This plugin does not sign in, store credentials, or bypass anything. Without League Pass you get the game page or a sign-in/paywall, not a replay or highlights.

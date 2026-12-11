@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.2
+- Notification fix: the pop-up now fires for every live game in the last five minutes of the match (Q4 or any overtime, 5:00 or less on the clock), regardless of score gap. Before, it reused the bar filter, so blowouts (gap of 20 or more) and overtime never alerted.
+- Pop-up is a plain notify-send: title `Last five minutes of this match`, body `LAL 101 – BOS 99 · Q4 3:12`. Clicking it still opens the live game through Omarchy's notification service.
+- A game is only remembered as notified after notify-send succeeded, so a failed send is retried on the next poll.
+- The bar filter (Q4 under 5:00, gap under 20) is unchanged.
+- Re-run `install.sh` (or restart nba-scores.service after copying the fetcher) to pick this up; the QML update alone does not change the fetcher.
+
 ## 1.3.1
 - Clicking a game in the dropdown opens its live/gamecast page (`/game/<away>-vs-<home>-<gameId>?watchLive=true`) in a Brave app window and fullscreens it on Hyprland. If the compositor cannot fullscreen the window, the same live page is still left open so the player can be made full screen with one click. Live video still needs a signed-in NBA League Pass account.
 

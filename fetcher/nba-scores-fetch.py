@@ -2,7 +2,7 @@
 """NBA Scores fetcher (Adaptive AI Technologies, MIT).
 Polls the public NBA data feed (cdn.nba.com, falling back to NBA's S3 origin) and writes ~/.cache/nba-scores/scores.json
 for the Omarchy bar widget. No keys, no login, no telemetry."""
-import json, os, re, sys, time, threading, subprocess, urllib.request
+import json, os, re, sys, time, subprocess, urllib.request
 from datetime import datetime, timezone, timedelta
 
 LOCAL_TZ = datetime.now().astimezone().tzinfo
@@ -110,21 +110,32 @@ def notify(title, body):
     except Exception:
         pass
 
-# Same three conditions as Model.js clutch(): live, Q4 with 0 < clock < 5:00, score gap < 20.
-def is_clutch(g):
+# Notification condition (deliberately NOT the same as the bar filter in Model.js clutch()):
+# live game, Q4 or any overtime, 5:00 or less on the clock (and the clock running, > 0:00).
+# No score-gap rule and no other exception: every game gets one alert.
+def last_five_state(g):
+    """Return a label such as "Q4 3:12" or "OT1 2:05" when the game is in the last five minutes, else None."""
     if not g or g.get("status") != 2:
-        return False
-    m = re.match(r"^Q4\s+(\d+):(\d+)", str(g.get("statusText") or ""))
+        return None
+    m = re.match(r"^Q(\d+)\s+(\d+):(\d{2})\b", str(g.get("statusText") or ""))
     if not m:
-        return False
-    secs = int(m.group(1)) * 60 + int(m.group(2))
-    if not (0 < secs < 300):
-        return False
-    try:
-        gap = abs(int(g.get("awayScore")) - int(g.get("homeScore")))
-    except (TypeError, ValueError):
-        return False
-    return gap < 20
+        return None
+    period = int(m.group(1))
+    secs = int(m.group(2)) * 60 + int(m.group(3))
+    if period < 4 or not (0 < secs <= 300):
+        return None
+    tag = "Q4" if period == 4 else f"OT{period - 4}"
+    return f"{tag} {int(m.group(2))}:{m.group(3)}"
+
+def is_last_five(g):
+    return last_five_state(g) is not None
+
+def last_five_message(g):
+    """Plain notify-send title and body."""
+    label = last_five_state(g) or str(g.get("statusText") or "")
+    title = "Last five minutes of this match"
+    body = f"{g.get('away')} {g.get('awayScore')} – {g.get('home')} {g.get('homeScore')} · {label}"
+    return title, body
 
 def live_watch_url(g):
     """Canonical nba.com game page with watchLive=true, which opens the live player (League Pass required)."""
@@ -166,37 +177,23 @@ def open_live(url):
     except Exception as e:
         log(f"open-live-error {type(e).__name__}: {str(e)[:200]}")
 
-def _clutch_notify_wait(title, body, url):
-    """Show one notification; if the user clicks it, open the live game. Never called on the fetch loop.
+def notify_clutch(g):
+    """One plain notification: title + body via notify-send. Returns True when notify-send accepted it.
 
-    Uses notify-send --action --wait as requested. Also sets Omarchy's
-    omarchy-exec-argv hint so a click still works if the wait ends early
-    (notification silencing/DND sends the toast straight to history).
+    The omarchy-exec-argv hint is invisible; it only lets a click on the pop-up (or its history entry)
+    open the live game through Omarchy's notification service. Nothing waits on the fetch loop.
     """
+    title, body = last_five_message(g)
+    exec_argv = json.dumps([sys.executable or "python3", os.path.abspath(__file__), "--open-live", live_watch_url(g)])
     try:
-        script = os.path.abspath(__file__)
-        exec_argv = json.dumps([sys.executable or "python3", script, "--open-live", url])
-        r = subprocess.run(
-            ["notify-send", "-a", "NBA Scores", "-u", "normal",
-             f"--hint=string:omarchy-exec-argv:{exec_argv}",
-             "--action=default=Watch live", "--wait", "--", title, body],
-            timeout=3600, capture_output=True, text=True, env=_clean_env())
-        action = (r.stdout or "").strip().splitlines()[-1] if (r.stdout or "").strip() else ""
-        if r.returncode == 0 and action in ("default", "0", "watch", "Watch live"):
-            log(f"clutch-click {action} {url}")
-            open_live(url)
-        else:
-            log(f"clutch-notify-closed action={action!r} rc={r.returncode}")
+        r = subprocess.run(["notify-send", "-a", "NBA Scores", f"--hint=string:omarchy-exec-argv:{exec_argv}", "--", title, body],
+                           timeout=10, capture_output=True, text=True, env=_clean_env())
+        if r.returncode != 0:
+            log(f"clutch-notify-error rc={r.returncode} {(r.stderr or '').strip()[:200]}")
+        return r.returncode == 0
     except Exception as e:
         log(f"clutch-notify-error {type(e).__name__}: {str(e)[:200]}")
-
-def notify_clutch(g):
-    clock_txt = str(g.get("statusText") or "Q4")
-    title = f"{g.get('away')} {g.get('awayScore')}-{g.get('homeScore')} {g.get('home')} · {clock_txt}"
-    body = "Final hours for this match."
-    url = live_watch_url(g)
-    t = threading.Thread(target=_clutch_notify_wait, args=(title, body, url), daemon=True, name=f"clutch-{g.get('gameId')}")
-    t.start()
+        return False
 
 def upcoming(c, cache):
     if time.time() - cache.get("t", 0) < float(c["scheduleHours"]) * 3600:
@@ -266,11 +263,11 @@ def main():
                         elif st == 3:
                             notify("Final", f"{a['teamTricode']} {a['score']}–{h['score']} {h['teamTricode']}")
                     state[gid] = st
-                if c.get("notify") and is_clutch(rec) and gid not in clutch_seen:
-                    clutch_seen[gid] = datetime.now(LOCAL_TZ).isoformat()
-                    save_clutch_seen(clutch_seen)
+                if c.get("notify") and is_last_five(rec) and gid not in clutch_seen:
                     log(f"clutch-notify {a['teamTricode']}@{h['teamTricode']} {gid} {status} {a['score']}-{h['score']}")
-                    notify_clutch(rec)
+                    if notify_clutch(rec):
+                        clutch_seen[gid] = datetime.now(LOCAL_TZ).isoformat()
+                        save_clutch_seen(clutch_seen)
             if not games or all(x["status"] == 3 for x in games):
                 sched = upcoming(c, sched)
             write("scores.json", {"ok": True, "gameDate": sb.get("gameDate"),
